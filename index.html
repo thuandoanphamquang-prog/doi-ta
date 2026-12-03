@@ -791,12 +791,15 @@
 
         <!-- TAB 1: TỔNG KẾT -->
         <section id="tab-summary" class="tab-pane active">
-            <div class="flex-between" style="margin-bottom:10px;">
+            <div class="flex-between" style="margin-bottom:10px; gap:8px;">
                 <div>
                     <h2 style="font-size:20px; font-weight:900; letter-spacing:-0.02em;">📊 Toàn Cảnh Hôm Nay</h2>
                     <p id="summaryDateSub" class="text-xs text-muted">Vuốt ngang trái/phải để chuyển nhanh giữa các tab</p>
                 </div>
-                <div id="streakHeaderBadge"></div>
+                <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                    <div id="streakHeaderBadge"></div>
+                    <button type="button" class="btn btn-neutral" style="min-height:34px; padding:4px 10px; font-size:11px; border-radius:99px;" onclick="openCustomizeSummaryModal()" title="Tùy chỉnh các mục hiển thị">🎛️ Tùy chỉnh</button>
+                </div>
             </div>
 
             <div id="smartWaterNudgeContainer"></div>
@@ -804,7 +807,7 @@
             <div id="countdownBannerContainer"></div>
 
             <!-- Thẻ Năng Lượng Hôm Nay -->
-            <div class="card card-hero" style="margin-bottom:14px;">
+            <div id="sumCardCalories" class="card card-hero" style="margin-bottom:14px;">
                 <div class="flex-between" style="margin-bottom:8px;">
                     <span class="badge" style="background:rgba(255,255,255,0.2); color:#fff;">🔥 Năng lượng hôm nay</span>
                     <span id="sumCalRemainBadge" class="text-xs font-extrabold">Còn 0 kcal</span>
@@ -825,7 +828,7 @@
             </div>
 
             <!-- Đồng hồ Nhịn ăn 16:8 -->
-            <div class="card" style="padding:14px;">
+            <div id="sumCardFasting" class="card" style="padding:14px;">
                 <div class="flex-between">
                     <div style="display:flex; align-items:center; gap:10px;">
                         <div style="width:42px; height:42px; border-radius:14px; background:var(--amber-soft); display:flex; align-items:center; justify-content:center; font-size:20px;">⏳</div>
@@ -841,11 +844,11 @@
             <!-- Ngăn 1: Chỉ Số Sức Khỏe, Chuỗi Streak & Biểu Đồ Tuần -->
             <div class="accordion-item open" id="acc-health">
                 <div class="accordion-header" onclick="toggleAccordion('acc-health')">
-                    <span>📈 Chỉ Số Sức Khỏe, Streak &amp; Biểu Đồ Tuần</span>
+                    <span>📈 Chỉ Số Sức Khỏe, Tổng Kết &amp; Cân Nặng</span>
                     <span class="acc-arrow">▼</span>
                 </div>
                 <div class="accordion-body">
-                    <div class="grid-3" style="margin-bottom:12px; text-align:center;">
+                    <div id="sumTdeeBmiGrid" class="grid-3" style="margin-bottom:12px; text-align:center;">
                         <div style="background:var(--sub-bg); padding:10px; border-radius:14px;">
                             <div class="text-xs text-muted">TDEE Chuẩn</div>
                             <div id="sumTdeeVal" class="font-extrabold text-sm" style="margin-top:2px;">2000</div>
@@ -863,7 +866,7 @@
                     <div id="weeklyRecapContainer" style="margin-bottom:12px;"></div>
                     <div id="sumGoalProgressBox" style="margin-bottom:12px;"></div>
 
-                    <div style="background:var(--sub-bg); border-radius:16px; padding:12px;">
+                    <div id="sumWeightChartBox" style="background:var(--sub-bg); border-radius:16px; padding:12px;">
                         <div class="flex-between" style="margin-bottom:6px;">
                             <span class="text-xs font-extrabold">📉 Biểu đồ cân nặng 7 lần gần nhất</span>
                             <span id="weightDeltaBadge" class="badge badge-emerald">Ổn định</span>
@@ -882,13 +885,22 @@
                 <div class="accordion-body" id="sumMealsBody"></div>
             </div>
 
-            <!-- Ngăn 3: Góc Đôi Ta, Bucket List & Voucher -->
-            <div class="accordion-item" id="acc-couple">
+            <!-- Ngăn 3: Góc Đôi Ta (Tùy biến từng mục) -->
+            <div class="accordion-item open" id="acc-couple">
                 <div class="accordion-header" onclick="toggleAccordion('acc-couple')">
-                    <span>💌 Góc Đôi Ta, Bucket List &amp; Voucher</span>
+                    <span>💌 Góc Đôi Ta &amp; Kỷ Niệm</span>
                     <span class="acc-arrow">▼</span>
                 </div>
                 <div class="accordion-body" id="sumCoupleBody"></div>
+            </div>
+
+            <!-- Ngăn 4: Tiện Ích Nhanh (Vòng quay, Combo 1 chạm...) -->
+            <div class="accordion-item" id="acc-quick-widgets" style="display:none;">
+                <div class="accordion-header" onclick="toggleAccordion('acc-quick-widgets')">
+                    <span>⚡ Tiện Ích Nhanh (Vòng Quay &amp; Combo)</span>
+                    <span class="acc-arrow">▼</span>
+                </div>
+                <div class="accordion-body" id="sumQuickWidgetsBody"></div>
             </div>
         </section>
 
@@ -1247,8 +1259,18 @@
         };
 
         /* ============================================================================
-         * 2. KHỞI TẠO TRẠNG THÁI (STATE) & LƯU TRỮ LỊCH SỬ 7 NGÀY
+         * 2. HÀM TIỆN ÍCH CHUẨN HÓA TIẾNG VIỆT & KHỞI TẠO TRẠNG THÁI (STATE)
          * ============================================================================ */
+        function removeVietnameseTones(str) {
+            return String(str || '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/đ/g, 'd')
+                .replace(/Đ/g, 'D')
+                .toLowerCase()
+                .trim();
+        }
+
         function getDateOffsetStr(offsetDays = 0) {
             const d = new Date(Date.now() + offsetDays * 86400000);
             return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -1259,20 +1281,36 @@
         }
 
         function formatShortDateVN(yyyyMmDd) {
-            if (!yyyyMmDd || !yyyyMmDd.includes('-')) return yyyyMmDd;
+            if (!yyyyMmDd || typeof yyyyMmDd !== 'string') return '';
             if (yyyyMmDd === getTodayStr()) return 'Hôm nay';
             if (yyyyMmDd === getDateOffsetStr(-1)) return 'Hôm qua';
             const parts = yyyyMmDd.split('-');
-            return `${parts[2]}/${parts[1]}`;
+            if (parts.length === 3) {
+                return `${parts[2]}/${parts[1]}`;
+            }
+            return yyyyMmDd;
         }
 
-        function removeVietnameseTones(str) {
-            return String(str || '')
-                .normalize('NFD')
-                .replace(/[\u0300-\u036f]/g, '')
-                .replace(/đ/g, 'd')
-                .replace(/Đ/g, 'D')
-                .toLowerCase();
+        function createDefaultSummaryWidgets() {
+            return {
+                streak: true,
+                waterNudge: true,
+                partnerPulse: true,
+                countdown: true,
+                caloriesHero: true,
+                fasting: true,
+                tdeeMacro: true,
+                weeklyRecap: true,
+                weightGoal: true,
+                weightChart: true,
+                mealsHistory: true,
+                shoppingSummary: true,
+                bucketSummary: true,
+                voucherSummary: true,
+                notesSummary: false,
+                foodWheelWidget: false,
+                favoriteCombosWidget: false
+            };
         }
 
         function createDefaultProfile(role) {
@@ -1318,6 +1356,7 @@
                     lunch: null,
                     dinner: null
                 },
+                summaryWidgets: createDefaultSummaryWidgets(),
                 weightHistory: [
                     { date: getTodayStr(), w: isP1 ? 66.0 : 50.0 }
                 ],
@@ -1354,19 +1393,19 @@
                         '🥗 Cơm gạo lứt ức gà'
                     ],
                     bucketList: [
-                        { id: 1, title: 'Cùng nhau đi du lịch Đà Lạt săn mây', done: false, doneDate: '' },
-                        { id: 2, title: 'Tự tay nấu một bữa tối lành mạnh cho nhau', done: false, doneDate: '' }
+                        { id: 1, title: 'Cùng nhau đi du lịch Đà Lạt săn mây', done: false, doneDate: '', _updatedAt: 1 },
+                        { id: 2, title: 'Tự tay nấu một bữa tối lành mạnh cho nhau', done: false, doneDate: '', _updatedAt: 1 }
                     ],
                     shoppingList: [
-                        { id: 1, text: 'Ức gà phi lê (500g)', done: false },
-                        { id: 2, text: 'Trứng gà ta (1 vỉ)', done: false }
+                        { id: 1, text: 'Ức gà phi lê (500g)', done: false, _updatedAt: 1 },
+                        { id: 2, text: 'Trứng gà ta (1 vỉ)', done: false, _updatedAt: 1 }
                     ],
                     notes: [
-                        { id: 101, author: 'Thuận', text: 'Hôm nay nhớ uống đủ nước nha bé yêu 💖', time: '08:30' }
+                        { id: 101, author: 'Thuận', text: 'Hôm nay nhớ uống đủ nước nha bé yêu 💖', time: '08:30', _updatedAt: 1 }
                     ],
                     vouchers: [
-                        { id: 201, title: '🎟️ 1 Chầu Trà Sữa / Cà Phê Free', from: 'Thuận', fromRole: 'person1', used: false },
-                        { id: 202, title: '🎟️ 1 Lần Hết Dỗi Ngay Lập Tức', from: 'Dung', fromRole: 'person2', used: false }
+                        { id: 201, title: '🎟️ 1 Chầu Trà Sữa / Cà Phê Free', from: 'Thuận', fromRole: 'person1', used: false, _updatedAt: 1 },
+                        { id: 202, title: '🎟️ 1 Lần Hết Dỗi Ngay Lập Tức', from: 'Dung', fromRole: 'person2', used: false, _updatedAt: 1 }
                     ],
                     deletedIds: [],
                     questions: [
@@ -1397,8 +1436,8 @@
             const k = String(id);
             if (!appState.shared.deletedIds.includes(k)) {
                 appState.shared.deletedIds.push(k);
-                if (appState.shared.deletedIds.length > 200) {
-                    appState.shared.deletedIds = appState.shared.deletedIds.slice(-200);
+                if (appState.shared.deletedIds.length > 250) {
+                    appState.shared.deletedIds = appState.shared.deletedIds.slice(-250);
                 }
             }
         }
@@ -1506,7 +1545,7 @@
             if (immediatePush) {
                 pushStateToGAS(false);
             } else {
-                syncDebounceTimer = setTimeout(() => pushStateToGAS(false), 600);
+                syncDebounceTimer = setTimeout(() => pushStateToGAS(false), 550);
             }
         }
 
@@ -1600,8 +1639,16 @@
                 if (!item || item.id === undefined) return;
                 const k = String(item.id);
                 if (deletedMap && deletedMap[k]) return;
-                if (!map[k]) order.push(k);
-                map[k] = item;
+                if (!map[k]) {
+                    order.push(k);
+                    map[k] = item;
+                } else {
+                    const tsA = Number(map[k]._updatedAt) || 0;
+                    const tsB = Number(item._updatedAt) || 0;
+                    if (tsB >= tsA) {
+                        map[k] = item;
+                    }
+                }
             });
             return order.map(k => map[k]);
         }
@@ -1678,7 +1725,7 @@
             if (sharedRemoteNewer) {
                 appState.shared = Object.assign(createDefaultState().shared, remote.shared);
             }
-            appState.shared.deletedIds = combinedDeleted.slice(-200);
+            appState.shared.deletedIds = combinedDeleted.slice(-250);
             appState.shared.shoppingList = mergeByIdClient(oldShop, remote.shared.shoppingList, deletedMap);
             appState.shared.notes = mergeByIdClient(oldNotes, remote.shared.notes, deletedMap);
             appState.shared.vouchers = mergeByIdClient(oldVouchers, remote.shared.vouchers, deletedMap);
@@ -1800,7 +1847,7 @@
                 }
                 if (hasPendingLocalChanges) {
                     clearTimeout(syncDebounceTimer);
-                    syncDebounceTimer = setTimeout(() => pushStateToGAS(false), 600);
+                    syncDebounceTimer = setTimeout(() => pushStateToGAS(false), 550);
                 }
             }
         }
@@ -2211,16 +2258,18 @@
             const other = appState.profiles[role === 'person1' ? 'person2' : 'person1'];
             const stats = calcProfileStats(p);
             const otherStats = calcProfileStats(other);
+            const cfg = Object.assign(createDefaultSummaryWidgets(), p.summaryWidgets || {});
 
             const streakEl = document.getElementById('streakHeaderBadge');
             if (streakEl) {
+                streakEl.style.display = cfg.streak ? 'inline-flex' : 'none';
                 streakEl.innerHTML = `<span class="badge badge-amber">🔥 ${p1.streakDays || 0}d • ${p2.streakDays || 0}d 🏆</span>`;
             }
 
             const nudgeEl = document.getElementById('smartWaterNudgeContainer');
             const nowHour = new Date().getHours();
             const minsSinceWater = p.lastWaterTime ? Math.floor((Date.now() - p.lastWaterTime) / 60000) : 999;
-            if (nowHour >= 8 && nowHour <= 21 && (p.water || 0) < (p.waterGoal || 2000) && minsSinceWater >= 120) {
+            if (cfg.waterNudge && nowHour >= 8 && nowHour <= 21 && (p.water || 0) < (p.waterGoal || 2000) && minsSinceWater >= 120) {
                 nudgeEl.innerHTML = `
                     <div class="water-nudge-bar">
                         <div class="text-xs"><b>💧 Nhắc uống nước:</b> Đã hơn 2 tiếng chưa thêm nước rồi nha!</div>
@@ -2233,21 +2282,89 @@
 
             const pulseEl = document.getElementById('partnerPulseContainer');
             if (pulseEl) {
-                const otherIcon = role === 'person1' ? '👧' : '👦';
-                pulseEl.innerHTML = `
-                    <div class="partner-pulse-strip" onclick="switchTab('couple')" style="cursor:pointer;">
-                        <div style="display:flex; align-items:center; gap:9px; min-width:0;">
-                            <span style="font-size:22px;">${otherIcon}</span>
-                            <div style="min-width:0;">
-                                <div class="text-xs font-extrabold" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                                    ${escapeHtml(other.name)}: ${other.calConsumed}/${otherStats.target} kcal • 💧 ${other.water}ml
+                if (cfg.partnerPulse) {
+                    const otherIcon = role === 'person1' ? '👧' : '👦';
+                    pulseEl.innerHTML = `
+                        <div class="partner-pulse-strip" onclick="switchTab('couple')" style="cursor:pointer;">
+                            <div style="display:flex; align-items:center; gap:9px; min-width:0;">
+                                <span style="font-size:22px;">${otherIcon}</span>
+                                <div style="min-width:0;">
+                                    <div class="text-xs font-extrabold" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                                        ${escapeHtml(other.name)}: ${other.calConsumed}/${otherStats.target} kcal • 💧 ${other.water}ml
+                                    </div>
+                                    <div class="text-xs text-muted" style="font-size:11px;">${escapeHtml(other.liveStatus || '💖 Đang online')}</div>
                                 </div>
-                                <div class="text-xs text-muted" style="font-size:11px;">${escapeHtml(other.liveStatus || '💖 Đang online')}</div>
                             </div>
+                            <span class="badge badge-rose" style="flex-shrink:0;">💖 Đôi ta</span>
                         </div>
-                        <span class="badge badge-rose" style="flex-shrink:0;">💖 Đôi ta</span>
-                    </div>
-                `;
+                    `;
+                } else {
+                    pulseEl.innerHTML = '';
+                }
+            }
+
+            const calCardEl = document.getElementById('sumCardCalories');
+            if (calCardEl) calCardEl.style.display = cfg.caloriesHero ? 'block' : 'none';
+
+            const fastCardEl = document.getElementById('sumCardFasting');
+            if (fastCardEl) fastCardEl.style.display = cfg.fasting ? 'block' : 'none';
+
+            const hasAnyHealthItem = cfg.tdeeMacro || cfg.weeklyRecap || cfg.weightGoal || cfg.weightChart;
+            const accHealthEl = document.getElementById('acc-health');
+            if (accHealthEl) accHealthEl.style.display = hasAnyHealthItem ? 'block' : 'none';
+
+            const tdeeGridEl = document.getElementById('sumTdeeBmiGrid');
+            if (tdeeGridEl) tdeeGridEl.style.display = cfg.tdeeMacro ? 'grid' : 'none';
+
+            const weeklyBoxEl = document.getElementById('weeklyRecapContainer');
+            if (weeklyBoxEl) weeklyBoxEl.style.display = cfg.weeklyRecap ? 'block' : 'none';
+
+            const goalBoxEl = document.getElementById('sumGoalProgressBox');
+            if (goalBoxEl) goalBoxEl.style.display = cfg.weightGoal ? 'block' : 'none';
+
+            const chartBoxEl = document.getElementById('sumWeightChartBox');
+            if (chartBoxEl) chartBoxEl.style.display = cfg.weightChart ? 'block' : 'none';
+
+            const accMealsEl = document.getElementById('acc-meals');
+            if (accMealsEl) accMealsEl.style.display = cfg.mealsHistory ? 'block' : 'none';
+
+            const hasAnyCoupleItem = cfg.shoppingSummary || cfg.bucketSummary || cfg.voucherSummary || cfg.notesSummary;
+            const accCoupleEl = document.getElementById('acc-couple');
+            if (accCoupleEl) accCoupleEl.style.display = hasAnyCoupleItem ? 'block' : 'none';
+
+            const hasAnyQuickItem = cfg.foodWheelWidget || cfg.favoriteCombosWidget;
+            const accQuickEl = document.getElementById('acc-quick-widgets');
+            if (accQuickEl) {
+                accQuickEl.style.display = hasAnyQuickItem ? 'block' : 'none';
+                if (hasAnyQuickItem) {
+                    const quickParts = [];
+                    if (cfg.foodWheelWidget) {
+                        quickParts.push(`
+                            <div style="background:var(--sub-bg); padding:10px 12px; border-radius:14px; margin-bottom:8px;" class="flex-between gap-2">
+                                <div class="text-xs"><b>🎡 Vòng quay "Hôm nay ăn gì?"</b><br><span class="text-muted">Quay ngẫu nhiên chốt món cho hai đứa</span></div>
+                                <button type="button" class="btn btn-emerald-soft" style="min-height:36px; padding:5px 11px; font-size:12px;" onclick="switchTab('menu')">Mở quay</button>
+                            </div>
+                        `);
+                    }
+                    if (cfg.favoriteCombosWidget) {
+                        const favs = (p.favoriteCombos || []).slice(0, 3);
+                        const favHtml = favs.length > 0
+                            ? favs.map(c => `
+                                <div class="flex-between" style="padding:6px 0; border-bottom:1px solid var(--card-border); gap:6px;">
+                                    <span class="text-xs font-bold" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(c.name)} (${c.cal} kcal)</span>
+                                    <button type="button" class="btn btn-emerald-soft" style="min-height:30px; padding:2px 9px; font-size:11px; flex-shrink:0;" onclick="logFoodEntry('${escapeAttr(c.name)}', ${c.cal}, ${c.pro}, ${c.carb}, ${c.fat})">+ Ăn</button>
+                                </div>
+                            `).join('')
+                            : `<div class="text-xs text-muted">Chưa có combo yêu thích nào</div>`;
+                        quickParts.push(`
+                            <div style="background:var(--sub-bg); padding:10px 12px; border-radius:14px;">
+                                <div class="text-xs font-extrabold" style="margin-bottom:4px;">⭐ Combo ăn nhanh 1 chạm:</div>
+                                ${favHtml}
+                            </div>
+                        `);
+                    }
+                    document.getElementById('sumQuickWidgetsBody').innerHTML = quickParts.join('');
+                }
             }
 
             const remain = Math.max(0, stats.target - p.calConsumed);
@@ -2289,8 +2406,13 @@
                 </div>
             `;
 
-            renderCountdownBanners();
-            drawWeightTrendChart(p);
+            if (cfg.countdown) {
+                renderCountdownBanners();
+            } else {
+                const cBox = document.getElementById('countdownBannerContainer');
+                if (cBox) cBox.innerHTML = '';
+            }
+            if (cfg.weightChart) drawWeightTrendChart(p);
 
             const historyMap = p.mealHistoryByDate || {};
             const dateKeys = [];
@@ -2332,23 +2454,211 @@
             const undoneShop = (appState.shared.shoppingList || []).filter(i => !i.done).length;
             const activeVouchers = (appState.shared.vouchers || []).filter(v => !v.used).length;
             const undoneBucket = (appState.shared.bucketList || []).filter(b => !b.done).length;
-            document.getElementById('sumCoupleBody').innerHTML = `
-                <div class="grid-3" style="text-align:center; margin-bottom:10px;">
-                    <div style="background:var(--sub-bg); padding:10px 6px; border-radius:14px;">
+            const allNotes = appState.shared.notes || [];
+            const allShopItems = (appState.shared.shoppingList || []).filter(i => !i.done);
+            const allBucketItems = (appState.shared.bucketList || []).filter(b => !b.done);
+            const allActiveVouchers = (appState.shared.vouchers || []).filter(v => !v.used);
+
+            const coupleCards = [];
+            if (cfg.shoppingSummary) {
+                coupleCards.push(`
+                    <div style="background:var(--sub-bg); padding:10px 8px; border-radius:14px; text-align:center;">
                         <div class="text-xs text-muted">🛒 Đi chợ</div>
                         <div class="font-extrabold text-sm" style="margin-top:2px;">${undoneShop} món</div>
                     </div>
-                    <div style="background:var(--sub-bg); padding:10px 6px; border-radius:14px;">
+                `);
+            }
+            if (cfg.bucketSummary) {
+                coupleCards.push(`
+                    <div style="background:var(--sub-bg); padding:10px 8px; border-radius:14px; text-align:center;">
                         <div class="text-xs text-muted">🎯 Bucket List</div>
                         <div class="font-extrabold text-sm" style="margin-top:2px;">${undoneBucket} mục</div>
                     </div>
-                    <div style="background:var(--sub-bg); padding:10px 6px; border-radius:14px;">
+                `);
+            }
+            if (cfg.voucherSummary) {
+                coupleCards.push(`
+                    <div style="background:var(--sub-bg); padding:10px 8px; border-radius:14px; text-align:center;">
                         <div class="text-xs text-muted">🎟️ Voucher</div>
                         <div class="font-extrabold text-sm" style="margin-top:2px;">${activeVouchers} thẻ</div>
                     </div>
-                </div>
+                `);
+            }
+
+            const gridCols = coupleCards.length > 0 ? `repeat(${coupleCards.length}, 1fr)` : '1fr';
+            const coupleGridHtml = coupleCards.length > 0
+                ? `<div style="display:grid; grid-template-columns:${gridCols}; gap:8px; margin-bottom:10px;">${coupleCards.join('')}</div>`
+                : '';
+
+            const detailSectionsHtml = [];
+
+            if (cfg.notesSummary) {
+                const notesListHtml = allNotes.length > 0
+                    ? allNotes.map(n => `
+                        <div style="padding:7px 0; border-bottom:1px solid var(--card-border);">
+                            <div class="flex-between" style="margin-bottom:2px;">
+                                <span class="text-xs font-extrabold" style="color:var(--rose);">${escapeHtml(n.author)}</span>
+                                <span class="text-xs text-muted" style="font-size:10.5px;">${escapeHtml(n.time || '')}</span>
+                            </div>
+                            <div class="text-xs" style="line-height:1.4;">${escapeHtml(n.text)}</div>
+                        </div>
+                    `).join('')
+                    : `<div class="text-xs text-muted">Chưa có ghi chú nào</div>`;
+
+                detailSectionsHtml.push(`
+                    <div style="background:var(--sub-bg); padding:10px 12px; border-radius:14px; margin-bottom:10px;">
+                        <div class="flex-between" style="margin-bottom:4px;">
+                            <span class="text-xs font-extrabold">📌 Bảng ghi chú đôi ta (${allNotes.length})</span>
+                            <button type="button" class="btn btn-rose-soft" style="min-height:28px; padding:2px 8px; font-size:11px;" onclick="openAddNoteModal()">+ Viết</button>
+                        </div>
+                        ${notesListHtml}
+                    </div>
+                `);
+            }
+
+            if (cfg.shoppingSummary && allShopItems.length > 0) {
+                const shopItemsHtml = allShopItems.map(item => `
+                    <label style="display:flex; align-items:center; gap:8px; padding:5px 0; border-bottom:1px solid var(--card-border); cursor:pointer; font-size:12px;">
+                        <input type="checkbox" style="width:16px; height:16px; accent-color:var(--primary);" onchange="toggleShoppingItem(${item.id})">
+                        <span>${escapeHtml(item.text)}</span>
+                    </label>
+                `).join('');
+                detailSectionsHtml.push(`
+                    <div style="background:var(--sub-bg); padding:10px 12px; border-radius:14px; margin-bottom:10px;">
+                        <div class="text-xs font-extrabold" style="margin-bottom:4px;">🛒 Danh sách cần mua (${allShopItems.length} món)</div>
+                        ${shopItemsHtml}
+                    </div>
+                `);
+            }
+
+            if (cfg.bucketSummary && allBucketItems.length > 0) {
+                const bucketItemsHtml = allBucketItems.map(b => `
+                    <label style="display:flex; align-items:center; gap:8px; padding:5px 0; border-bottom:1px solid var(--card-border); cursor:pointer; font-size:12px;">
+                        <input type="checkbox" style="width:16px; height:16px; accent-color:var(--primary);" onchange="toggleBucketItem(${b.id})">
+                        <span>${escapeHtml(b.title)}</span>
+                    </label>
+                `).join('');
+                detailSectionsHtml.push(`
+                    <div style="background:var(--sub-bg); padding:10px 12px; border-radius:14px; margin-bottom:10px;">
+                        <div class="text-xs font-extrabold" style="margin-bottom:4px;">🎯 Bucket List đang thực hiện (${allBucketItems.length})</div>
+                        ${bucketItemsHtml}
+                    </div>
+                `);
+            }
+
+            if (cfg.voucherSummary && allActiveVouchers.length > 0) {
+                const voucherItemsHtml = allActiveVouchers.map(v => `
+                    <div class="flex-between" style="padding:5px 0; border-bottom:1px solid var(--card-border); gap:6px;">
+                        <span class="text-xs font-bold">${escapeHtml(v.title)} <span class="text-muted">(${escapeHtml(v.from)})</span></span>
+                    </div>
+                `).join('');
+                detailSectionsHtml.push(`
+                    <div style="background:var(--amber-soft); border:1px dashed var(--amber); padding:10px 12px; border-radius:14px; margin-bottom:10px;">
+                        <div class="text-xs font-extrabold" style="margin-bottom:4px;">🎟️ Voucher đang có hiệu lực (${allActiveVouchers.length})</div>
+                        ${voucherItemsHtml}
+                    </div>
+                `);
+            }
+
+            document.getElementById('sumCoupleBody').innerHTML = `
+                ${coupleGridHtml}
+                ${detailSectionsHtml.join('')}
                 <button type="button" class="btn btn-rose-soft" style="width:100%;" onclick="switchTab('couple')">💖 Mở Không Gian Đôi Ta</button>
             `;
+        }
+
+        function openCustomizeSummaryModal() {
+            haptic();
+            const role = appState.activeRole;
+            const p = appState.profiles[role];
+            const cfg = Object.assign(createDefaultSummaryWidgets(), p.summaryWidgets || {});
+
+            const widgetGroups = [
+                {
+                    groupTitle: '📌 Thanh Trạng Thái & Nhắc Nhở Đầu Trang',
+                    items: [
+                        { key: 'streak', icon: '🔥', title: 'Chuỗi ngày kỷ luật (Streak)', desc: 'Huy hiệu số ngày đạt mục tiêu liên tiếp' },
+                        { key: 'waterNudge', icon: '💧', title: 'Nhắc uống nước thông minh', desc: 'Thanh nhắc tự động nếu quá 2 tiếng chưa thêm nước' },
+                        { key: 'partnerPulse', icon: '💖', title: 'Nhịp đập đôi ta (Người kia)', desc: 'Xem nhanh Calo, nước & trạng thái hiện tại của người ấy' },
+                        { key: 'countdown', icon: '📅', title: 'Đếm ngày yêu & Sinh nhật', desc: 'Các thẻ kỷ niệm và nhắc sinh nhật sắp tới' }
+                    ]
+                },
+                {
+                    groupTitle: '🥗 Sức Khỏe, Dinh Dưỡng & Cân Nặng',
+                    items: [
+                        { key: 'caloriesHero', icon: '🔥', title: 'Thẻ Năng lượng, Nước & Cân nặng', desc: 'Thẻ xanh tổng hợp lượng Calo nạp/còn lại hôm nay' },
+                        { key: 'fasting', icon: '⏳', title: 'Đồng hồ nhịn ăn 16:8', desc: 'Bộ đếm thời gian nhịn ăn gián đoạn' },
+                        { key: 'tdeeMacro', icon: '📊', title: 'Chỉ số TDEE, BMI & Macro', desc: '3 ô chỉ số TDEE chuẩn, BMI và Đạm/Bột/Béo' },
+                        { key: 'weeklyRecap', icon: '🏃', title: 'Tổng kết Calo & Tập luyện 7 ngày', desc: 'Trung bình Calo/ngày và tổng phút thể thao tuần qua' },
+                        { key: 'weightGoal', icon: '🎯', title: 'Thanh tiến độ mục tiêu cân nặng', desc: 'Theo dõi số kg còn lại để chạm mốc mục tiêu' },
+                        { key: 'weightChart', icon: '📉', title: 'Biểu đồ cân nặng 7 lần gần nhất', desc: 'Đường biểu diễn biến động cân nặng' },
+                        { key: 'mealsHistory', icon: '🍱', title: 'Lịch sử bữa ăn 7 ngày', desc: 'Xem lại danh sách món đã ăn theo từng ngày' }
+                    ]
+                },
+                {
+                    groupTitle: '💌 Góc Đôi Ta & Tiện Ích Nhanh',
+                    items: [
+                        { key: 'shoppingSummary', icon: '🛒', title: 'Chi tiết Giỏ đi chợ chung', desc: 'Hiển thị danh sách các món đang cần mua' },
+                        { key: 'bucketSummary', icon: '🎯', title: 'Chi tiết Bucket List đôi ta', desc: 'Hiển thị danh sách mục tiêu chung đang thực hiện' },
+                        { key: 'voucherSummary', icon: '🎟️', title: 'Chi tiết Kho Voucher tình yêu', desc: 'Hiển thị danh sách các thẻ voucher đang có hiệu lực' },
+                        { key: 'notesSummary', icon: '📌', title: 'Toàn bộ Bảng ghi chú đôi ta', desc: 'Hiển thị đầy đủ tất cả ghi chú của hai đứa' },
+                        { key: 'foodWheelWidget', icon: '🎡', title: 'Lối tắt Vòng quay "Hôm nay ăn gì?"', desc: 'Nút mở nhanh vòng quay chọn món ngẫu nhiên' },
+                        { key: 'favoriteCombosWidget', icon: '⭐', title: 'Combo ăn nhanh 1 chạm', desc: 'Bấm + Ăn ngay các combo quen thuộc từ trang Tổng kết' }
+                    ]
+                }
+            ];
+
+            const listHtml = widgetGroups.map(g => `
+                <div style="margin-bottom:12px;">
+                    <div class="text-xs font-extrabold" style="color:var(--primary-dark); margin-bottom:6px; padding-left:2px;">${g.groupTitle}</div>
+                    ${g.items.map(w => `
+                        <label style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 11px; background:var(--sub-bg); border-radius:13px; margin-bottom:6px; cursor:pointer;">
+                            <div style="display:flex; align-items:center; gap:9px; min-width:0;">
+                                <span style="font-size:18px; flex-shrink:0;">${w.icon}</span>
+                                <div style="min-width:0;">
+                                    <div class="font-extrabold text-xs">${w.title}</div>
+                                    <div class="text-xs text-muted" style="font-size:10.5px; margin-top:1px;">${w.desc}</div>
+                                </div>
+                            </div>
+                            <input type="checkbox" data-widget-key="${w.key}" style="width:19px; height:19px; accent-color:var(--primary); flex-shrink:0;" ${cfg[w.key] ? 'checked' : ''}>
+                        </label>
+                    `).join('')}
+                </div>
+            `).join('');
+
+            openCustomModal(`
+                <h3 style="font-size:18px; font-weight:900; margin-bottom:4px;">🎛️ Tùy Chỉnh Chi Tiết Trang Tổng Kết</h3>
+                <p class="text-xs text-muted" style="margin-bottom:10px;">Bật/tắt từng thành phần nhỏ hiển thị trên trang Tổng kết của <b>${escapeHtml(p.name)}</b>:</p>
+                <div id="summaryWidgetChecklist" style="max-height:56dvh; overflow-y:auto; padding-right:2px; margin-bottom:12px;">
+                    ${listHtml}
+                </div>
+                <div class="grid-2">
+                    <button type="button" class="btn btn-neutral" onclick="resetSummaryWidgetsDefault()">🔄 Mặc định</button>
+                    <button type="button" class="btn btn-emerald" onclick="saveSummaryWidgetsConfig()">💾 Lưu hiển thị</button>
+                </div>
+            `);
+        }
+
+        function saveSummaryWidgetsConfig() {
+            const role = appState.activeRole;
+            const p = appState.profiles[role];
+            const nextCfg = createDefaultSummaryWidgets();
+            document.querySelectorAll('#summaryWidgetChecklist input[type="checkbox"]').forEach(cb => {
+                const k = cb.getAttribute('data-widget-key');
+                if (k) nextCfg[k] = cb.checked;
+            });
+            p.summaryWidgets = nextCfg;
+            saveState(role);
+            closeCustomModal();
+            showToast('✅ Đã lưu tùy chỉnh trang Tổng kết!');
+        }
+
+        function resetSummaryWidgetsDefault() {
+            const role = appState.activeRole;
+            appState.profiles[role].summaryWidgets = createDefaultSummaryWidgets();
+            saveState(role);
+            closeCustomModal();
+            showToast('🔄 Đã khôi phục hiển thị mặc định!');
         }
 
         function selectMealHistoryDate(dateStr) {
@@ -2655,7 +2965,7 @@
         }
 
         function saveAndLogAnalyzedFood(name, cal, pro, carb, fat) {
-            appState.shared.savedCustomFoods.unshift({ id: Date.now(), name, cal, pro, carb, fat, unit: '1 phần' });
+            appState.shared.savedCustomFoods.unshift({ id: Date.now(), name, cal, pro, carb, fat, unit: '1 phần', _updatedAt: Date.now() });
             logFoodEntry(name, cal, pro, carb, fat);
             saveState('shared');
         }
@@ -2810,7 +3120,14 @@
                 p.pro += Number(pro) || 0;
                 p.carb += Number(carb) || 0;
                 p.fat += Number(fat) || 0;
-                p.dailyLogs.unshift({ name: `💑 ${name}`, cal: Number(cal) || 0, pro: Number(pro) || 0, time: nowStr });
+                p.dailyLogs.unshift({
+                    name: `💑 ${name}`,
+                    cal: Number(cal) || 0,
+                    pro: Number(pro) || 0,
+                    carb: Number(carb) || 0,
+                    fat: Number(fat) || 0,
+                    time: nowStr
+                });
             });
             saveState(['person1', 'person2'], true);
             showToast(`💑 Đã cộng ${cal} kcal cho cả Thuận & Dung!`);
@@ -3023,7 +3340,7 @@
             const title = document.getElementById('newBucketInp').value.trim();
             if (!title) return;
             if (!Array.isArray(appState.shared.bucketList)) appState.shared.bucketList = [];
-            appState.shared.bucketList.unshift({ id: Date.now(), title, done: false, doneDate: '' });
+            appState.shared.bucketList.unshift({ id: Date.now(), title, done: false, doneDate: '', _updatedAt: Date.now() });
             saveState('shared');
             closeCustomModal();
             showToast('🎯 Đã thêm mục tiêu đôi ta!');
@@ -3035,6 +3352,7 @@
             if (item) {
                 item.done = !item.done;
                 item.doneDate = item.done ? getTodayStr() : '';
+                item._updatedAt = Date.now();
                 saveState('shared');
                 if (item.done) spawnHearts();
             }
@@ -3055,13 +3373,20 @@
             const p = appState.profiles[role];
             const dateStr = targetDate || getTodayStr();
             const nowStr = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-            const entry = { name, cal: Number(cal) || 0, pro: Number(pro) || 0, time: nowStr };
+            const entry = {
+                name,
+                cal: Number(cal) || 0,
+                pro: Number(pro) || 0,
+                carb: Number(carb) || 0,
+                fat: Number(fat) || 0,
+                time: nowStr
+            };
 
             if (dateStr === getTodayStr()) {
                 p.calConsumed += entry.cal;
-                p.pro += Number(pro) || 0;
-                p.carb += Number(carb) || 0;
-                p.fat += Number(fat) || 0;
+                p.pro += entry.pro;
+                p.carb += entry.carb;
+                p.fat += entry.fat;
                 p.dailyLogs.unshift(entry);
             } else {
                 if (!p.mealHistoryByDate || typeof p.mealHistoryByDate !== 'object') p.mealHistoryByDate = {};
@@ -3080,8 +3405,10 @@
             if (dateStr === getTodayStr()) {
                 const removed = p.dailyLogs.splice(idx, 1)[0];
                 if (removed) {
-                    p.calConsumed = Math.max(0, p.calConsumed - (removed.cal || 0));
-                    p.pro = Math.max(0, p.pro - (removed.pro || 0));
+                    p.calConsumed = Math.max(0, p.calConsumed - (Number(removed.cal) || 0));
+                    p.pro = Math.max(0, Math.round((p.pro - (Number(removed.pro) || 0)) * 10) / 10);
+                    p.carb = Math.max(0, Math.round((p.carb - (Number(removed.carb) || 0)) * 10) / 10);
+                    p.fat = Math.max(0, Math.round((p.fat - (Number(removed.fat) || 0)) * 10) / 10);
                 }
             } else if (p.mealHistoryByDate && Array.isArray(p.mealHistoryByDate[dateStr])) {
                 p.mealHistoryByDate[dateStr].splice(idx, 1);
@@ -3184,14 +3511,18 @@
             const inp = document.getElementById('newShopItemInput');
             const text = (inp.value || '').trim();
             if (!text) return;
-            appState.shared.shoppingList.unshift({ id: Date.now(), text, done: false });
+            appState.shared.shoppingList.unshift({ id: Date.now(), text, done: false, _updatedAt: Date.now() });
             inp.value = '';
             saveState('shared');
         }
 
         function toggleShoppingItem(id) {
             const item = appState.shared.shoppingList.find(i => i.id === id);
-            if (item) { item.done = !item.done; saveState('shared'); }
+            if (item) {
+                item.done = !item.done;
+                item._updatedAt = Date.now();
+                saveState('shared');
+            }
         }
 
         function deleteShoppingItem(id) {
@@ -3238,6 +3569,7 @@
             }
 
             v.used = true;
+            v._updatedAt = Date.now();
             const nowStr = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
             appState.shared.ping = {
                 id: Date.now(),
@@ -3265,6 +3597,7 @@
             }
 
             v.used = false;
+            v._updatedAt = Date.now();
             const nowStr = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
             appState.shared.ping = {
                 id: Date.now(),
@@ -3300,6 +3633,7 @@
             const v = appState.shared.vouchers.find(item => item.id === id);
             if (v && !v.used) {
                 v.title = newTitle;
+                v._updatedAt = Date.now();
                 saveState('shared');
                 closeCustomModal();
                 showToast('✅ Đã cập nhật voucher!');
@@ -3645,7 +3979,8 @@
                 id: Date.now(),
                 author: appState.profiles[appState.activeRole].name,
                 text,
-                time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+                time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
+                _updatedAt: Date.now()
             });
             saveState('shared');
             closeCustomModal();
@@ -3669,7 +4004,8 @@
                 title,
                 from: appState.profiles[role].name,
                 fromRole: role,
-                used: false
+                used: false,
+                _updatedAt: Date.now()
             });
             saveState('shared');
             closeCustomModal();
