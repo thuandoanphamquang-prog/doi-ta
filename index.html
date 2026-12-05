@@ -1299,7 +1299,7 @@
         /* ============================================================================
          * 1. CẤU HÌNH MẶC ĐỊNH, PHIÊN BẢN & KHO DỮ LIỆU MÓN VIỆT
          * ============================================================================ */
-        const APP_VERSION = '2.6.1';
+        const APP_VERSION = '2.6.4';
         const STORAGE_KEY = 'VIETCALO_GAS_MASTER_V1';
         const DEFAULT_GAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbweQMTEk5HQ2JJVllOgxmoOWRHFk3gMp9h1VJeio_pXMq_PETObivWCNIAQ15FWH3Uh/exec';
         const DEFAULT_NTFY_TOPIC = 'Thuan_dung_2026';
@@ -1736,7 +1736,7 @@
         }
 
         /* ============================================================================
-         * 3. ĐỒNG BỘ GOOGLE APPS SCRIPT & THÔNG BÁO ĐẨY NTFY
+         * 3. ĐỒNG BỘ GOOGLE APPS SCRIPT & THÔNG BÁO ĐẨY ƯU TIÊN CAO NTFY
          * ============================================================================ */
         function getGasWebAppUrl() {
             return localStorage.getItem('CUSTOM_GAS_URL') || DEFAULT_GAS_WEBAPP_URL;
@@ -2023,6 +2023,7 @@
                 };
                 const res = await fetch(url, {
                     method: 'POST',
+                    keepalive: true,
                     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                     body: JSON.stringify(payload)
                 });
@@ -2050,21 +2051,56 @@
             }
         }
 
-        async function triggerNtfyPush(messageText) {
-            const topic = (appState.shared.ntfyTopic || DEFAULT_NTFY_TOPIC).trim();
-            if (!topic) return;
+        async function triggerNtfyPush(messageText, isTest = false, customTitle = null) {
+            const rawTopic = (appState.shared.ntfyTopic || DEFAULT_NTFY_TOPIC).trim().replace(/[^a-zA-Z0-9_-]/g, '');
+            const topic = rawTopic || DEFAULT_NTFY_TOPIC;
+            const senderName = removeVietnameseTones(appState.profiles[appState.activeRole].name || 'Doi Ta');
+            const headerTitle = (customTitle || ('VietCalo - Tu ' + senderName)).replace(/[^\x20-\x7E]/g, '').trim() || 'VietCalo Doi Ta';
+            const appUrl = window.location.href.split('#')[0];
+            let sentDirect = false;
+
+            // 1. Gửi trực tiếp từ điện thoại với keepalive: true & Priority: urgent (đảm bảo bật sáng màn hình khóa & không bị ngắt khi khóa máy ngay lập tức)
             try {
-                const url = getGasWebAppUrl();
-                await fetch(url, {
+                const res = await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}`, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: JSON.stringify({
-                        action: 'ntfyPush',
-                        topic: topic,
-                        text: messageText
-                    })
+                    keepalive: true,
+                    headers: {
+                        'Title': headerTitle,
+                        'Priority': 'urgent',
+                        'Tags': 'heart',
+                        'Click': appUrl
+                    },
+                    body: String(messageText)
                 });
+                if (res && res.ok) sentDirect = true;
             } catch (e) {}
+
+            // 2. Dự phòng qua Google Apps Script nếu trình duyệt bị chặn
+            if (!sentDirect) {
+                try {
+                    const url = getGasWebAppUrl();
+                    const resGas = await fetch(url, {
+                        method: 'POST',
+                        keepalive: true,
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify({
+                            action: 'ntfyPush',
+                            topic: topic,
+                            title: headerTitle,
+                            text: String(messageText),
+                            clickUrl: appUrl
+                        })
+                    });
+                    const d = await resGas.json();
+                    if (d && d.ok) sentDirect = true;
+                } catch (e) {}
+            }
+
+            if (isTest) {
+                if (sentDirect) showToast(`🔔 Đã bắn thông báo ưu tiên tới "${topic}"!`);
+                else showToast('⚠️ Không gửi được thông báo, kiểm tra lại mạng nhé!');
+            }
+            return sentDirect;
         }
 
         /* ============================================================================
@@ -4216,12 +4252,20 @@
         function sendCouplePing(type, text) {
             hapticPattern('success');
             const senderName = appState.profiles[appState.activeRole].name;
+            const senderAscii = removeVietnameseTones(senderName);
             const nowStr = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
             appState.shared.ping = { id: Date.now(), sender: senderName, type, text, timeStr: nowStr };
             lastSeenPingId = appState.shared.ping.id;
             if (type === 'love') spawnHearts();
             saveState('shared', true);
-            triggerNtfyPush(`${senderName}: ${text}`);
+
+            const titleMap = {
+                love: `💖 Tin nhan yeu thuong tu ${senderAscii}`,
+                water: `💧 ${senderAscii} nhac ban uong nuoc`,
+                miss: `🥺 ${senderAscii} dang nho ban`,
+                sulking: `😤 Canh bao: ${senderAscii} dang doi`
+            };
+            triggerNtfyPush(`${senderName}: ${text}`, false, titleMap[type] || `VietCalo - Tu ${senderAscii}`);
             showToast('💌 Đã gửi tín hiệu cho người thương!');
         }
 
@@ -4238,6 +4282,7 @@
             hapticPattern('success');
             const role = appState.activeRole;
             const currentUserName = appState.profiles[role].name;
+            const senderAscii = removeVietnameseTones(currentUserName);
             const v = appState.shared.vouchers.find(item => item.id === id);
             if (!v) return;
             const isCreator = v.fromRole ? (v.fromRole === role) : (v.from === currentUserName);
@@ -4252,7 +4297,7 @@
             lastSeenPingId = appState.shared.ping.id;
             spawnHearts();
             saveState('shared', true);
-            triggerNtfyPush(msg);
+            triggerNtfyPush(msg, false, `🎟️ ${senderAscii} vua dung Voucher!`);
             showToast('🎉 Đã sử dụng voucher và gửi thông báo cho người tặng!');
         }
 
@@ -5039,6 +5084,16 @@
             pullStateFromGAS(true);
         }
 
+        function testNtfyFromSettings() {
+            const rawTopic = (document.getElementById('ntfyTopicInp').value || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+            const topic = rawTopic || DEFAULT_NTFY_TOPIC;
+            appState.shared.ntfyTopic = topic;
+            persistLocalOnly();
+            const sender = appState.profiles[appState.activeRole].name;
+            const senderAscii = removeVietnameseTones(sender);
+            triggerNtfyPush(`🔔 ${sender}: Thử nghiệm thông báo ưu tiên cao ngoài màn hình khóa thành công!`, true, `🔔 Thu nghiem tu ${senderAscii}`);
+        }
+
         function openAccountSettingsModal() {
             const role = appState.activeRole;
             const p = appState.profiles[role];
@@ -5070,9 +5125,12 @@
                     </div>
 
                     <div style="background:var(--blue-soft); padding:10px; border-radius:14px; margin-bottom:10px;">
-                        <div class="text-xs font-extrabold" style="margin-bottom:3px;">🔔 Thông báo đẩy qua app ntfy (Kể cả khi tắt app)</div>
-                        <div class="text-xs text-muted" style="font-size:11px; margin-bottom:6px;">Tải app <b>ntfy</b> (App Store/CH Play) ➔ bấm <b>+</b> đăng ký chung kênh bí mật của 2 đứa:</div>
-                        <input type="text" id="ntfyTopicInp" class="input-box text-xs" style="min-height:38px;" value="${escapeAttr(currentNtfyTopic)}" placeholder="Thuan_dung_2026">
+                        <div class="text-xs font-extrabold" style="margin-bottom:3px;">🔔 Thông báo đẩy ưu tiên cao qua app ntfy</div>
+                        <div class="text-xs text-muted" style="font-size:11px; margin-bottom:6px;">Hiển thị ngay ngoài màn hình khóa kể cả khi tắt app &amp; bật tiết kiệm pin:</div>
+                        <div class="flex-between gap-2">
+                            <input type="text" id="ntfyTopicInp" class="input-box text-xs" style="min-height:38px;" value="${escapeAttr(currentNtfyTopic)}" placeholder="Thuan_dung_2026">
+                            <button type="button" class="btn btn-blue-soft" style="min-height:38px; padding:4px 10px; font-size:11px; white-space:nowrap;" onclick="testNtfyFromSettings()">🔔 Gửi thử</button>
+                        </div>
                     </div>
 
                     <button type="submit" class="btn btn-emerald" style="width:100%; margin-bottom:8px;">💾 Lưu Tất Cả Cài Đặt</button>
